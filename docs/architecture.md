@@ -30,20 +30,22 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep each route component responsible for its own request and rendering states, using the shared API client and relative `/api` paths. Every view will expose accessible loading, error, empty, and populated states; keep persistence and business rules out of the browser.
+- Logic tier decision: Keep Express route handlers thin and delegate validation, persistence, and business rules to `octofitService`. Return the documented JSON response shapes, and turn invalid input, malformed IDs, missing references, and unknown users into deliberate 4xx responses rather than Mongoose cast errors or 500s.
+- Data tier decision: Make user name, email, and fitness goal required; make team name and mascot required and default members to an empty array; require activity user/team references, type, minutes, points, and occurrence date; and require workout title, focus, minutes, and difficulty. Keep references as Mongoose ObjectIds and make seed operations repeatable without deleting or overwriting unrelated records.
+- Activity tracking approach: Accept `userId`, `teamId`, `type`, and positive finite `minutes`; validate both IDs and confirm both records exist before creating an activity. Store the IDs as `user` and `team`, award one point per minute, and set `occurredAt` on the server when the activity is created.
+- Team management approach: Require a non-empty name and mascot, default omitted members to an empty list, and validate supplied member IDs before creating the team. List teams with their member IDs so clients can display membership without moving data access into the presentation tier.
+- Leaderboard approach: Sum activity points by team, return each team's name and total, sort totals descending, and assign ranks starting at 1. Include teams with no recorded activity at zero points so the result represents all teams.
+- Workout suggestions approach: Find the user by email; return a 4xx response if no user matches. Prefer a workout matching the user's fitness goal, fall back to their recent activity pattern when needed, and include a short reason tying the suggestion to that goal or activity.
 
 ## Test plan
 
 Record the commands you run and what each failure means.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+Run checks in dependency order: data contracts, API contracts, then presentation contracts; finish with both builds.
+
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` checks required model fields, defaults, references, and representative idempotent seed behavior. A failure points to schema constraints or seed creation/retention/linking.
+- Logic tier: `npm run test:api --prefix octofit-tracker/backend` checks activity and team validation/creation/listing, leaderboard aggregation and ordering, and user-specific workout suggestions. A failure points to request validation, service logic, persistence, or response shape/status.
+- Presentation tier: `npm test --prefix octofit-tracker/frontend` checks API-backed rendering, the workout request for the seeded user, and accessible loading, empty, and error states for each route. A failure points to client integration, view state handling, or accessible output.
+- Backend build: `npm run build --prefix octofit-tracker/backend` type-checks the API and data tiers; a failure indicates a TypeScript or backend interface mismatch.
+- Frontend build: `npm run build --prefix octofit-tracker/frontend` type-checks and bundles the presentation tier; a failure indicates a TypeScript, module integration, or Vite build issue.
